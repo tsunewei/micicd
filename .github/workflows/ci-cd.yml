@@ -34,6 +34,8 @@ jobs:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/master' && github.event_name == 'push'
     environment: deploy
+    permissions:
+      contents: write
     steps:
       - name: Download built JAR artifact
         uses: actions/download-artifact@v4
@@ -41,15 +43,8 @@ jobs:
           name: micicd-jar
           path: ./artifact
 
-      - name: Deploy JAR via SSH
-        uses: appleboy/ssh-action@v1
+      - name: Publish JAR to GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          source: ./artifact/*.jar
-          target: /tmp/app.jar
-          script: |
-            cp /tmp/app.jar /opt/myapp/app.jar.bak || true
-            systemctl stop myapp
-            systemctl start myapp
+          tag_name: v0.1.${{ github.run_number }}
+          files: ./artifact/*.jar
