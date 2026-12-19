@@ -19,6 +19,7 @@ public class ApiController {
 
     @GetMapping("/health")
     public ApiResponse health() {
+    	
         return apiService.health();
     }
 
