@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8" />
+<title>AI Chat Test</title>
+<body style="font-family: sans-serif; max-width: 720px; margin: 40px auto;">
+  <h2>micicd AI Chat 測試</h2>
+  <textarea id="prompt" rows="3" style="width: 100%;">用一句話說明 CI/CD</textarea><br/><br/>
+  <button id="send">送出</button>
+  <pre id="out" style="background:#f4f4f4; padding:12px; margin-top:16px; white-space:pre-wrap;"></pre>
+  <script>
+    document.getElementById("send").onclick = async () => {
+      const out = document.getElementById("out");
+      out.textContent = "請求中...";
+      const res = await fetch("/api/v1/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: document.getElementById("prompt").value })
+      });
+      out.textContent = `HTTP ${res.status}\n` + await res.text();
+    };
+  </script>
+</body>
+</html>
