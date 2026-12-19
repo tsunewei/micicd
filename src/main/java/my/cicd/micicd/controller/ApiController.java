@@ -14,7 +14,6 @@ public class ApiController {
     private final ApiService apiService;
 
     public ApiController(ApiService apiService) {
-    	
         this.apiService = apiService;
     }
 
