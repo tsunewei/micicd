@@ -1,5 +1,9 @@
-/target/
 /.DS_Store
 /.classpath
 /.factorypath
 /.project
+/target/
+.project
+.classpath
+.factorypath
+.settings/
