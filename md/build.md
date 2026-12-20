@@ -240,10 +240,13 @@ database_conventions:
 static_resources:
   - path: src/main/resources/static/ai-test.html
     access_path: /ai-test.html
-    purpose: 開發與聯測用靜態頁，呼叫 POST /api/v1/ai/chat 並顯示 HTTP 狀態與原始回應
+    purpose: 開發與聯測用靜態頁，呼叫 POST /api/v1/ai/chat，將 HTTP/API 狀態、訊息、時間、模型與回答分段格式化顯示
     checks:
       - 路徑正確且 HTML/JS 無截斷
-      - 顯示 HTTP status 與 response body
+      - 分段顯示 HTTP 狀態、API 狀態、訊息、時間、模型與 AI 回答
+      - 非成功回應時顯示失敗狀態及可用的 API 錯誤資訊
+      - JSON 無法解析或伺服器連線失敗時顯示原始回應或連線錯誤
+      - 請求處理期間停用送出按鈕，完成後恢復
 
 guardrails:
   logging:
@@ -255,6 +258,7 @@ guardrails:
   testing:
     - Service 測試必須 Mock AI Client，避免消耗真實額度
     - Controller 使用 MockMvc 測試 200、400、429、502 路徑
+    - Controller 測試缺少 prompt 欄位時回應 400，並確認 GeminiChatService 未被呼叫
     - 每次修改後執行完整回歸測試；不得為了通過測試而刪除或放寬既有斷言（僅可為新功能新增測試）
 
 execution_workflow:
