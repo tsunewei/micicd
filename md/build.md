@@ -1,11 +1,13 @@
+schema_version: "1.1"
+
 project:
   name: micicd
   description: 以 Spring Boot 建立的 REST API 基礎服務，整合 Google AI Studio (Gemini API)
   service_type: API
   version: 0.0.1-SNAPSHOT
-  package: my.cicd.micicd
+  base_package: my.cicd.micicd
 
-technology:
+tech_stack:
   language: Java 17
   framework: Spring Boot 2.7.x
   build_tool: Maven
@@ -17,37 +19,168 @@ technology:
   data_format: JSON
 
 architecture:
+  pattern: MVC + Component
+  division_of_responsibilities:
+    controller: 負責流程控制、HTTP 請求與回應、參數驗證與呼叫 Service／View（不寫交易邏輯或底層實作）
+    service: 負責交易邏輯處理、交易邊界與跨模組編排（呼叫 Mapper 與 Component）
+    component: 負責具體功能實作與通用模組封裝（可重用元件，如外部 API 封裝、加解密、格式化、共用檢核）
+    mapper: 透過 MyBatis 存取資料庫
+    dto: 定義 API 請求與回應物件
+    model: 定義資料庫實體（snake_case 欄位對應 camelCase 屬性）
+    exception: 統一處理例外（含 400 / 429 / 502 與逾時）
+    config: 管理資料庫、AI Client 與應用程式設定
   layers:
-    - controller: 處理 HTTP 請求與回應
-    - service: 處理業務邏輯與 AI API 呼叫
-    - mapper: 透過 MyBatis 存取資料庫
-    - dto: 定義 API 請求與回應物件
-    - model: 定義資料庫實體
-    - exception: 統一處理例外（含 AI API 限流與逾時）
-    - config: 管理資料庫、AI Client 與應用程式設定
+    controller: 處理流程控制、HTTP 請求與回應、參數驗證
+    service: 處理交易邏輯與跨元件／資料存取編排
+    component: 承載具體功能實作與通用模組封裝
+    mapper: 透過 MyBatis 存取資料庫
+    dto: 定義 API 請求與回應物件
+    model: 定義資料庫實體（snake_case 欄位對應 camelCase 屬性）
+    exception: 統一處理例外（含 400 / 429 / 502 與逾時）
+    config: 管理資料庫、AI Client 與應用程式設定
+  package_structure:
+    my.cicd.micicd:
+      - MicicdApplication.java
+    my.cicd.micicd.config:
+      - GeminiConfig.java
+      - DatabaseConfig.java # 若需要獨立設定
+    my.cicd.micicd.controller:
+      - ApiController.java
+      - AiController.java
+    my.cicd.micicd.service:
+      - ApiService.java
+      - GeminiChatService.java
+    my.cicd.micicd.component:
+      - "*Component.java" # 具體功能實作與通用元件（如 GeminiClientComponent.java）
+    my.cicd.micicd.mapper:
+      - "*Mapper.java"
+    my.cicd.micicd.model:
+      - "*Entity.java / *.java"
+    my.cicd.micicd.dto:
+      - ApiResponse.java
+      - ApiErrorResponse.java
+      - AiChatRequest.java
+      - AiChatResponse.java
+    my.cicd.micicd.exception:
+      - ApiException.java
+      - GlobalExceptionHandler.java
 
-dependencies:
+file_policy:
+  pre_edit_requirement: 修改既有檔案前，必須先列出預計修改檔案、變更重點與影響範圍。
+  delete_policy: 嚴禁自行刪除任何檔案；刪除前必須取得明確確認。
+
+  naming_policy:
+    style:
+      classes: PascalCase   # 首字大寫 + 角色後綴（如 FindUserIdService.java、AiChatRequest.java）
+      functions: camelCase  # 駝峰式（如 findUserID）
+    pattern:
+      classes: <PascalCaseDomainOrAction><RoleSuffix>
+      functions: <action><2-3 words>
+    examples:
+      classes:
+        - FindUserIdService
+        - AiChatRequest
+        - AiChatResponse
+        - UserMapper
+        - GeminiClientComponent
+      functions:
+        - findUserID
+        - modifyUserProfile
+        - removeUserSession
+        - callGeminiApi
+    role_suffixes:
+      - Controller
+      - Service
+      - Component
+      - Request
+      - Response
+      - Dto
+      - Mapper
+      - Model
+      - Config
+      - Exception
+    package_suffix_alignment:
+      src/main/java/my/cicd/micicd/controller/**: [Controller]
+      src/main/java/my/cicd/micicd/service/**: [Service]
+      src/main/java/my/cicd/micicd/component/**: [Component]
+      src/main/java/my/cicd/micicd/dto/**: [Request, Response, Dto]
+      src/main/java/my/cicd/micicd/mapper/**: [Mapper]
+      src/main/java/my/cicd/micicd/model/**: [Model]
+      src/main/java/my/cicd/micicd/config/**: [Config]
+      src/main/java/my/cicd/micicd/exception/**: [Exception]
+      src/test/java/my/cicd/micicd/**: [Tests, Test]
+    action_prefixes:
+      query: findXX
+      mutate: modifyXX
+      remove: removeXX
+      invoke: callXX
+    notes:
+      - Class 程式（檔案與類別名稱）採用首字大寫（PascalCase），並須搭配角色後綴（如 Service、Component、Request、Response），禁止直接以 findUserID.java 等操作函式名作為 Java 類別檔。
+      - 新增或移動類別時，檔名後綴須符合 package_suffix_alignment 對應的套件目錄。
+      - Function／方法採用駝峰式（camelCase），操作後接 2 至 3 個語意明確的英文單字（避免縮寫不明或單字過長）。
+      - 需確認「修改」對應 removeXX 是否為團隊既有慣例；若實務上代表刪除或撤銷，建議在 spec 註明或改為 updateXX／deleteXX。
+
+  existing_files:
+    allowed:
+      - src/main/java/my/cicd/micicd/MicicdApplication.java
+      - src/main/java/my/cicd/micicd/config/GeminiConfig.java
+      - src/main/java/my/cicd/micicd/controller/AiController.java
+      - src/main/java/my/cicd/micicd/dto/AiChatRequest.java
+      - src/main/java/my/cicd/micicd/dto/AiChatResponse.java
+      - src/main/java/my/cicd/micicd/dto/ApiErrorResponse.java
+      - src/main/java/my/cicd/micicd/dto/ApiResponse.java
+      - src/main/java/my/cicd/micicd/exception/ApiException.java
+      - src/main/java/my/cicd/micicd/exception/GlobalExceptionHandler.java
+      - src/main/java/my/cicd/micicd/service/GeminiChatService.java
+      - src/test/java/my/cicd/micicd/MicicdApplicationTests.java
+      - src/main/resources/application.yaml
+      - src/main/resources/static/ai-test.html
+    requires_approval:
+      - pom.xml
+      - src/main/java/my/cicd/micicd/controller/ApiController.java
+      - src/main/java/my/cicd/micicd/service/ApiService.java
+      - src/main/java/my/cicd/micicd/mapper/**
+      - src/main/java/my/cicd/micicd/model/**
+      - src/main/resources/mapper/**/*.xml
+
+  new_files:
+    pre_create_requirement: 新增檔案前，須說明檔名、所屬套件／目錄與建立理由（不得重複既有 DTO/Service/Component）。
+    allowed_paths:
+      - src/main/java/my/cicd/micicd/dto/**
+      - src/main/java/my/cicd/micicd/service/**
+      - src/main/java/my/cicd/micicd/component/**
+      - src/main/java/my/cicd/micicd/config/**
+      - src/test/java/my/cicd/micicd/**
+    requires_approval_paths:
+      - src/main/java/my/cicd/micicd/controller/**
+      - src/main/java/my/cicd/micicd/mapper/**
+      - src/main/java/my/cicd/micicd/model/**
+      - src/main/resources/mapper/**/*.xml
+      - src/main/resources/**
+    forbidden_paths:
+      - src/main/java/my/cicd/micicd/MicicdApplication.java
+      - "**/*Impl.java"
+
+dependencies_required:
   - spring-boot-starter-web
   - spring-boot-starter-validation
   - mybatis-spring-boot-starter
-  - microsoft-sql-server-jdbc
+  - com.microsoft.sqlserver:mssql-jdbc
   - com.google.genai:google-genai
   - spring-boot-starter-test
 
 configuration:
   server_port: 8080
   api_prefix: /api/v1
+  secrets_policy: 禁止將帳密或 API Key 硬編碼或提交至 Git；僅透過環境變數注入。
   database:
     url: jdbc:sqlserver://localhost:1433;databaseName=micicd
-    username: ${DB_USERNAME}
-    username_required: true
-    password: ${DB_PASSWORD}
-    password_required: true
+    username: ${DB_USERNAME} # required
+    password: ${DB_PASSWORD} # required
   ai:
     google_ai_studio:
-      api_key: ${GOOGLE_API_KEY}
-      api_key_required: true
-      model: ${GEMINI_MODEL:gemini-4-hydrogen}
+      api_key: ${GOOGLE_API_KEY} # required
+      model: ${GEMINI_MODEL:gemini-4-hydrogen} # TODO: 確認是否為實際可用模型代號
       timeout_seconds: 30
   mybatis:
     mapper_locations: classpath:/mapper/**/*.xml
@@ -58,167 +191,88 @@ configuration:
 
 api_specification:
   base_path: /api/v1
+  response_envelope:
+    success: "{ status, message, timestamp (ISO-8601 Instant), data? }"
+    error: "{ status, message, timestamp (ISO-8601 Instant), path }"
   endpoints:
     - method: GET
       path: /health
-      description: 檢查服務是否正常
       success_status: 200
-      response:
+      example_response:
         status: UP
         message: API is running
-        timestamp: 2026-12-19T11:32:31Z
-
+        timestamp: "2026-12-19T11:32:31Z"
     - method: GET
       path: /hello
-      description: 回傳問候訊息
-      parameters:
+      query_params:
         - name: name
-          type: query
+          type: String
           required: false
           default: World
       success_status: 200
-      response:
+      example_response:
         status: OK
         message: Hello, World!
-        timestamp: 2026-12-19T11:32:31Z
-
+        timestamp: "2026-12-19T11:32:31Z"
     - method: POST
       path: /ai/chat
-      description: 呼叫 Google AI Studio (Gemini) 進行文字對話生成
       request_body:
-        prompt:
-          type: String
-          required: true
-          validation: NotBlank
-          description: 使用者輸入的提示詞
+        prompt: String (required, @NotBlank)
       success_status: 200
-      response:
+      example_response:
         status: OK
         message: 生成成功
-        timestamp: 2026-12-19T11:32:31Z
+        timestamp: "2026-12-19T11:32:31Z"
         data:
-          model: gemini-4-hydrogen
-          reply: AI 模型產生的回覆內容
-      error_cases:
-        - http_status: 400
-          reason: prompt 為空或格式錯誤
-        - http_status: 429
-          reason: 超過 Google AI Studio 免費層呼叫額度或頻率限制
-        - http_status: 502
-          reason: 外部 AI API 連線失敗或逾時
-
-response_format:
-  success:
-    status: String
-    message: String
-    timestamp: Instant
-    data: Object (optional)
-  error:
-    status: String
-    message: String
-    timestamp: Instant
-    path: String
+          model: <active_model>
+          reply: <generated_text>
+      error_mapping:
+        400: 請求參數驗證失敗（prompt 為空或格式錯誤）
+        429: 外部 AI API 限流或額度耗盡
+        502: 外部 AI API 連線失敗、逾時或非預期錯誤
 
 database_conventions:
   primary_key: bigint
   naming_style: snake_case
-  timestamp_fields:
-    - created_at
-    - updated_at
-  soft_delete:
-    enabled: false
-
-package_structure:
-  my.cicd.micicd:
-    - MicicdApplication
-  my.cicd.micicd.controller:
-    - ApiController
-    - AiController
-  my.cicd.micicd.service:
-    - ApiService
-    - GeminiChatService
-  my.cicd.micicd.mapper:
-    - 功能相關 MyBatis Mapper Interface
-  my.cicd.micicd.model:
-    - 功能相關資料實體
-  my.cicd.micicd.dto:
-    - ApiResponse
-    - AiChatRequest
-    - AiChatResponse
-    - 功能相關 Request/Response DTO
-  my.cicd.micicd.exception:
-    - GlobalExceptionHandler
-    - ApiException
-  my.cicd.micicd.config:
-    - 應用程式與資料庫設定
-    - GeminiConfig
+  timestamp_fields: [created_at, updated_at]
+  soft_delete: false
 
 static_resources:
   - path: src/main/resources/static/ai-test.html
     access_path: /ai-test.html
-    purpose: 開發與聯測用靜態測試頁，呼叫 POST /api/v1/ai/chat 並顯示 HTTP 狀態與原始回應
-    verification:
-      - 確認檔案路徑為 src/main/resources/static/ai-test.html
-      - 確認 HTML/JS 無語法截斷
-    content: |
-      <!doctype html>
-      <html lang="zh-Hant">
-      <meta charset="utf-8" />
-      <title>AI Chat Test</title>
-      <body style="font-family: sans-serif; max-width: 720px; margin: 40px auto;">
-        <h2>micicd AI Chat 測試</h2>
-        <textarea id="prompt" rows="3" style="width: 100%;">用一句話說明 CI/CD</textarea><br/><br/>
-        <button id="send">送出</button>
-        <pre id="out" style="background:#f4f4f4; padding:12px; margin-top:16px; white-space:pre-wrap;"></pre>
-        <script>
-          document.getElementById("send").onclick = async () => {
-            const out = document.getElementById("out");
-            out.textContent = "請求中...";
-            const res = await fetch("/api/v1/ai/chat", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ prompt: document.getElementById("prompt").value })
-            });
-            out.textContent = `HTTP ${res.status}\n` + await res.text();
-          };
-        </script>
-      </body>
-      </html>
+    purpose: 開發與聯測用靜態頁，呼叫 POST /api/v1/ai/chat 並顯示 HTTP 狀態與原始回應
+    checks:
+      - 路徑正確且 HTML/JS 無截斷
+      - 顯示 HTTP status 與 response body
 
-non_functional_requirements:
-  configuration:
-    - 不可將資料庫帳密與 GOOGLE_API_KEY 直接寫入原始碼或提交至版控
-    - 使用環境變數或外部設定提供敏感資訊
+guardrails:
   logging:
-    - 記錄請求來源、處理結果及例外資訊
-    - 記錄 AI 呼叫之模型名稱、耗時與狀態，但避免將完整敏感提示詞寫入日誌
+    - 記錄請求來源、模型名稱、耗時、狀態碼與例外摘要
+    - 禁止在日誌輸出完整敏感提示詞或密鑰
   security:
-    - 不開放不必要的端點
-    - 啟用正式驗證前不得使用預設或範例帳密
-    - 免費層 API 不得傳送機密資料或個人敏感資訊
+    - 不開放多餘端點；正式啟用驗證前不使用預設帳密
+    - 免費層 API 不得送入機密或個資
   testing:
-    - 單元測試覆蓋 Service 與業務邏輯（AI Client 需使用 Mock，避免測試消耗 API 額度）
-    - MockMvc 測試 Controller（含 /ai/chat 驗證錯誤與正常回應）
-    - 使用 MyBatis 測試資料來源或獨立測試資料庫
-  api:
-    - 使用正確的 HTTP 狀態碼
-    - 錯誤回應格式需一致（含 AI API 限流 429 與上游錯誤 502）
-    - 長時間實作功能前先確認資料庫與連線設定
-    - 呼叫外部 AI API 需設定逾時與適當的錯誤處理
+    - Service 測試必須 Mock AI Client，避免消耗真實額度
+    - Controller 使用 MockMvc 測試 200、400、429、502 路徑
+    - 每次修改後執行完整回歸測試；不得為了通過測試而刪除或放寬既有斷言（僅可為新功能新增測試）
 
-implementation_scope:
-  included:
-    - Spring Boot REST API 基礎架構
-    - Controller、Service、DTO 分層
-    - Health endpoint
-    - Hello endpoint
-    - Google AI Studio (Gemini) SDK 整合與 /ai/chat endpoint
-    - 靜態測試頁 (src/main/resources/static/ai-test.html -> /ai-test.html)
-    - 統一成功及錯誤回應格式
-    - Microsoft SQL Server 連線設定
-    - MyBatis Mapper 與 XML 設定
-  excluded:
-    - 完整會員、權限或商品功能
-    - 認證與授權機制
-    - AI 對話歷史持久化與多輪記憶
-    - CI/CD 部署設定
+execution_workflow:
+  - step: 1
+    action: 盤點需新增/修改的檔案清單與依賴差異，若涉及白名單外檔案先請示。
+  - step: 2
+    action: 確認 DB 與環境變數設定策略，再實作 Config、DTO、Exception、Component、Service、Controller。
+  - step: 3
+    action: 執行單元測試與 MockMvc 回歸測試（mvn test）。
+  - step: 4
+    action: 啟動 Spring Boot 服務並驗證 /health、/hello、/ai/chat 與 /ai-test.html。
+  - step: 5
+    action: 進行 Code Review 對照規格；若有失敗，附上失敗原因與重現步驟。
+
+scope:
+  in_scope:
+    - REST 基礎架構、/health、/hello、/ai/chat、/ai-test.html
+    - 統一成功/錯誤回應、例外映射
+    - SQL Server 與 MyBatis 基礎設定
+  out_of_scope:
+    - 會員/權限/商品、Auth、對話歷史持久化、CI/CD 部署腳本
