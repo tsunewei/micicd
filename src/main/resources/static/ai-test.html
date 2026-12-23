@@ -6,52 +6,17 @@
   <h2>micicd AI Chat 測試</h2>
   <textarea id="prompt" rows="3" style="width: 100%;">用一句話說明 CI/CD</textarea><br/><br/>
   <button id="send">送出</button>
-  <pre id="out" style="background:#f4f4f4; padding:16px; margin-top:16px; white-space:pre-wrap; line-height:1.6; border-radius:6px;"></pre>
+  <pre id="out" style="background:#f4f4f4; padding:12px; margin-top:16px; white-space:pre-wrap;"></pre>
   <script>
-    const sendButton = document.getElementById("send");
-    sendButton.onclick = async () => {
+    document.getElementById("send").onclick = async () => {
       const out = document.getElementById("out");
       out.textContent = "請求中...";
-      sendButton.disabled = true;
-
-      try {
-        const res = await fetch("/api/v1/ai/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt: document.getElementById("prompt").value })
-        });
-        const bodyText = await res.text();
-        let body;
-        try {
-          body = bodyText ? JSON.parse(bodyText) : {};
-        } catch {
-          body = null;
-        }
-
-        const lines = [
-          `${res.ok ? "✅ 請求成功" : "❌ 請求失敗"}（HTTP ${res.status} ${res.statusText}）`
-        ];
-
-        if (body && typeof body === "object") {
-          if (body.status) lines.push(`API 狀態：${body.status}`);
-          if (body.message) lines.push(`訊息：${body.message}`);
-          if (body.timestamp) {
-            const timestamp = new Date(body.timestamp);
-            lines.push(`時間：${Number.isNaN(timestamp.getTime()) ? body.timestamp : timestamp.toLocaleString()}`);
-          }
-          if (body.data?.model) lines.push(`模型：${body.data.model}`);
-          if (body.data?.reply) lines.push(`\n回答：\n${body.data.reply}`);
-          else if (bodyText && !body.status && !body.message) lines.push(`\n回應內容：\n${JSON.stringify(body, null, 2)}`);
-        } else if (bodyText) {
-          lines.push(`\n回應內容：\n${bodyText}`);
-        }
-
-        out.textContent = lines.join("\n");
-      } catch (error) {
-        out.textContent = `❌ 無法連線至伺服器\n${error.message}`;
-      } finally {
-        sendButton.disabled = false;
-      }
+      const res = await fetch("/api/v1/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: document.getElementById("prompt").value })
+      });
+      out.textContent = `HTTP ${res.status}\n` + await res.text();
     };
   </script>
 </body>
