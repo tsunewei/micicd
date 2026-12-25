@@ -25,4 +25,3 @@ public class AiController {
         return ApiResponse.success("生成成功", geminiChatService.generateReply(request.getPrompt()));
     }
 }
- 
