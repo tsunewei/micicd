@@ -23,7 +23,7 @@ forbidden_paths:
 ## 1. 目標與非目標（Out of Scope）
 - 目標：
 - 非目標（Out of Scope）：
-  - TODO-CONFIRM（若有尚未確認的邊界或依賴，請先列在此）
+  - verified（若有尚未確認的邊界或依賴，請先列在此）
 
 ## 2. API / 契約與錯誤碼
 - 端點或介面：
