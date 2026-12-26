@@ -22,7 +22,6 @@ public class AiController {
 
     @PostMapping("/chat")
     public ApiResponse<AiChatResponse> chat(@Valid @RequestBody AiChatRequest request) {
-        System.out.println("456");
         return ApiResponse.success("生成成功", geminiChatService.generateReply(request.getPrompt()));
     }
 }
