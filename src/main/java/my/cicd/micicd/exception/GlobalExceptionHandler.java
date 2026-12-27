@@ -22,7 +22,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiErrorResponse> handleApiException(
             ApiException exception, HttpServletRequest request) {
-        return error(exception.getHttpStatus(), exception.getMessage(), request);
+        return error(exception.getHttpStatus(), exception.getErrorCode(), exception.getMessage(), request);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -32,26 +32,27 @@ public class GlobalExceptionHandler {
                 .map(FieldError::getDefaultMessage)
                 .distinct()
                 .collect(Collectors.joining(", "));
-        return error(HttpStatus.BAD_REQUEST, message.isBlank() ? "Invalid request" : message, request);
+        return error(HttpStatus.BAD_REQUEST, "ERR_INVALID_PROMPT",
+                message.isBlank() ? "Invalid request" : message, request);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiErrorResponse> handleUnreadableBody(
             HttpMessageNotReadableException exception, HttpServletRequest request) {
-        return error(HttpStatus.BAD_REQUEST, "Invalid request body", request);
+        return error(HttpStatus.BAD_REQUEST, null, "Invalid request body", request);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleUnexpected(
             Exception exception, HttpServletRequest request) {
         log.error("Unhandled API exception: type={}", exception.getClass().getSimpleName());
-        return error(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error", request);
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, null, "Internal server error", request);
     }
 
     private ResponseEntity<ApiErrorResponse> error(
-            HttpStatus status, String message, HttpServletRequest request) {
+            HttpStatus status, String errorCode, String message, HttpServletRequest request) {
         ApiErrorResponse body = new ApiErrorResponse(
-                status.name(), message, Instant.now(), request.getRequestURI());
+                status.name(), errorCode, message, Instant.now(), request.getRequestURI());
         return ResponseEntity.status(status).body(body);
     }
 }
