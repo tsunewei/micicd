@@ -1,4 +1,4 @@
-# AiController 增加log
+# 移除system.out.println
 
 ## 需求說明
 需求類型：Bug 修復
@@ -8,7 +8,7 @@
 目標模組 / 檔案路徑：未指定
 
 背景與要解決的問題：
-修改System.out.println("123"); 變成System.out.println("789");
+移除AiController.java 的system.out.println
 
 技術範圍與平台：
 前端 UI、後端 API
@@ -21,5 +21,5 @@
 2. 輸入異常資料時顯示清楚的錯誤提示
 
 ## 驗收條件
-- [x] 正常流程能順利完成且回傳預期狀態碼
-- [x] 輸入異常資料時顯示清楚的錯誤提示
+- [ ] 正常流程能順利完成且回傳預期狀態碼
+- [ ] 輸入異常資料時顯示清楚的錯誤提示
