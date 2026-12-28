@@ -6,6 +6,7 @@ SPEC_FILE="$PROJECT_DIR/.kiro/specs/api/requirements.md"
 SYNC_SCRIPT="$PROJECT_DIR/scripts/kiro-spec-sync.sh"
 LOG_FILE="/tmp/kiro-spec-watch.log"
 PID_FILE="/tmp/kiro-spec-watch.pid"
+LOCK_DIR="/tmp/kiro-spec-sync.lockdir"
 POLL_INTERVAL="${POLL_INTERVAL:-3}"
 
 if [ ! -f "$SPEC_FILE" ]; then
@@ -29,6 +30,29 @@ file_fingerprint() {
   echo "${mtime}:${hash}"
 }
 
+stop_watchers() {
+  local self_pid="$$"
+  local pids=""
+
+  pids="$(pgrep -f "watch-kiro-spec\.sh --daemon|kiro-spec-sync\.sh|kiro-cli|xargs -n1 -I{}.*kiro-spec-sync\.sh" 2>/dev/null || true)"
+  if [ -n "$pids" ]; then
+    for pid in $pids; do
+      if [ "$pid" != "$self_pid" ] && [ "$pid" != "$PPID" ]; then
+        kill "$pid" 2>/dev/null || true
+      fi
+    done
+    sleep 1
+    for pid in $pids; do
+      if [ "$pid" != "$self_pid" ] && [ "$pid" != "$PPID" ] && kill -0 "$pid" 2>/dev/null; then
+        kill -9 "$pid" 2>/dev/null || true
+      fi
+    done
+  fi
+
+  rm -f "$PID_FILE"
+  rmdir "$LOCK_DIR" 2>/dev/null || true
+}
+
 if [ "${1:-}" = "--daemon" ]; then
   cleanup() {
     rm -f "$PID_FILE"
@@ -50,11 +74,21 @@ if [ "${1:-}" = "--daemon" ]; then
       last_fp="$current_fp"
       echo "[$(date '+%Y-%m-%d %H:%M:%S')] Change detected in requirements.md, running sync..."
       "$SYNC_SCRIPT" || echo "[$(date '+%Y-%m-%d %H:%M:%S')] Sync exited with status $?"
-      # 同步期間若檔案又被改過，更新基準避免立刻多跑一輪重複觸發
       last_fp="$(file_fingerprint)"
     fi
   done
   exit 0
+fi
+
+if [ "${1:-}" = "--stop" ]; then
+  stop_watchers
+  echo "Stopped watcher and cleaned PID/lock."
+  exit 0
+fi
+
+if [ "${1:-}" = "--restart" ]; then
+  stop_watchers
+  exec "$0"
 fi
 
 # 確認既有 PID 是否真的是 watch-kiro-spec.sh --daemon
@@ -66,11 +100,6 @@ if [ -f "$PID_FILE" ]; then
   fi
   rm -f "$PID_FILE"
 fi
-
-# 清掉舊的孤兒 xargs 與舊的 fswatch 監督程序
-pkill -f "xargs -n1 -I{}.*kiro-spec-sync\.sh" 2>/dev/null || true
-pkill -f "watch-kiro-spec\.sh --daemon" 2>/dev/null || true
-rm -f "$PID_FILE"
 
 nohup "$0" --daemon >> "$LOG_FILE" 2>&1 < /dev/null &
 WATCH_PID=$!

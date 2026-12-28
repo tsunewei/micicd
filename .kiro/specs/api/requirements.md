@@ -1,14 +1,14 @@
-# 移除system.out.println
+# 新增功能
 
 ## 需求說明
-需求類型：Bug 修復
+需求類型：新功能開發
 
 優先級：P1
 
 目標模組 / 檔案路徑：未指定
 
 背景與要解決的問題：
-移除AiController.java 的system.out.println
+controller 新增RunController.java
 
 技術範圍與平台：
 前端 UI、後端 API
