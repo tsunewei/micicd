@@ -1,4 +1,4 @@
-# 新增功能
+# dev
 
 ## 需求說明
 需求類型：新功能開發
@@ -8,7 +8,7 @@
 目標模組 / 檔案路徑：未指定
 
 背景與要解決的問題：
-controller 新增RunController.java
+watch-kiro-spec.sh --restart
 
 技術範圍與平台：
 前端 UI、後端 API
