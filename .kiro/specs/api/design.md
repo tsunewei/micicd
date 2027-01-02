@@ -34,18 +34,20 @@ AiController   GeminiChatService   Google Gemini API
 
 ## AiController
 
-**端點**：`POST /api/v1/ai/chat`
+**路由前綴**：`/api/v1/ai`
 
 **主要 import**：`javax.validation.Valid`（Spring Boot 2.7.x 使用 `javax.*` 命名空間，非 `jakarta.*`）
+
+**使用建構子注入（constructor injection）**，符合 Spring 最佳實踐。
+
+### 端點一：POST /api/v1/ai/chat（已完成）
 
 **請求流程**：
 1. 接收 `@Valid @RequestBody AiChatRequest`（`prompt` 欄位：`@NotBlank`、`@Size(max = 10000)`）
 2. 呼叫 `GeminiChatService.generateReply(prompt)`
 3. 回傳 `ApiResponse<AiChatResponse>`（HTTP 200）
 
-> **待實作**：目前程式碼仍含 `System.out.println("789")`（除錯輸出），需依需求移除。移除後建議以 SLF4J 取代（`GeminiChatService` 已示範正確用法），但 SLF4J 改寫不在本需求範圍內。
-
-**使用建構子注入（constructor injection）**，符合 Spring 最佳實踐。
+> `System.out.println("789")` 已於前一迭代移除，目前程式碼無除錯輸出。
 
 **回應結構**：
 ```json
@@ -59,6 +61,38 @@ AiController   GeminiChatService   Google Gemini API
   }
 }
 ```
+
+### 端點二：POST /api/v1/ai/adducer（待實作）
+
+對應需求：在 `AiController` 新增 `adducer()` 方法。
+
+**設計原則**：
+- 方法名稱：`adducer`，對應 `@PostMapping("/adducer")`
+- 接收與 `chat` 相同的請求結構（`@Valid @RequestBody AiChatRequest`），亦以 `prompt` 作為輸入
+- 在呼叫 AI 前，將 prompt 前綴一段引導語（`"請提供支持以下主張的論據："`），使 Gemini 以「舉例佐證」的角色回應
+- 呼叫 `GeminiChatService.generateReply(enrichedPrompt)`
+- 回傳 `ApiResponse<AiChatResponse>`（HTTP 200），`message` 固定為 `"論據生成成功"`
+
+**請求流程**：
+1. 接收 `@Valid @RequestBody AiChatRequest`
+2. 組合 enrichedPrompt：`"請提供支持以下主張的論據：" + prompt`
+3. 呼叫 `GeminiChatService.generateReply(enrichedPrompt)`
+4. 回傳 `ApiResponse.success("論據生成成功", result)`（HTTP 200）
+
+**回應結構**（與 `/chat` 相同格式）：
+```json
+{
+  "status": "OK",
+  "message": "論據生成成功",
+  "timestamp": "2026-12-28T07:00:00Z",
+  "data": {
+    "model": "gemini-3.5-flash-lite",
+    "reply": "..."
+  }
+}
+```
+
+**錯誤處理**：沿用現有 `GlobalExceptionHandler`，不需額外處理；驗證失敗回 400，AI 服務異常回 502 / 429。
 
 ## 錯誤處理
 
@@ -87,7 +121,7 @@ AiController   GeminiChatService   Google Gemini API
   "status": "BAD_REQUEST",
   "message": "must not be blank",
   "timestamp": "2026-12-28T07:00:00Z",
-  "path": "/api/v1/ai/chat"
+  "path": "/api/v1/ai/adducer"
 }
 ```
 
@@ -116,7 +150,7 @@ ApiErrorResponse (record)
   └─ path: String
 ```
 
-> **注意**：`AiChatRequest` 為一般 class（非 record），使用 getter/setter；其餘 response DTO 均為 Java record。
+> **注意**：`AiChatRequest` 為一般 class（非 record），使用 getter/setter；其餘 response DTO 均為 Java record。`adducer()` 端點直接複用現有所有 DTO，不需新增 DTO 類別。
 
 ## 服務層
 
@@ -129,6 +163,8 @@ ApiErrorResponse (record)
 - SLF4J `log.warn` 記錄其他失敗（格式：`Gemini request failed: model={}, errorType={}, durationMs={}`）
 - Google API rate limit（`com.google.genai.errors.ApiException` code 429）→ 拋出 `my.cicd.micicd.exception.ApiException(HttpStatus.TOO_MANY_REQUESTS, ...)`
 - 其他 `RuntimeException` → 拋出 `my.cicd.micicd.exception.ApiException(HttpStatus.BAD_GATEWAY, ...)`
+
+> `adducer()` 端點直接呼叫現有 `generateReply(String prompt)`，prompt 在 Controller 層已完成前綴拼接，服務層無需感知端點差異。
 
 **耗時計算實作細節**：
 - 成功路徑：`log.info` 直接呼叫 `elapsedMillis(startedAt)`
@@ -228,26 +264,28 @@ forbidden_paths:
 
 | 檔案 | 路徑 | 說明 |
 |------|------|------|
-| `AiController.java` | `src/main/java/my/cicd/micicd/controller/AiController.java` | POST /api/v1/ai/chat 端點 |
-| `GeminiChatService.java` | `src/main/java/my/cicd/micicd/service/GeminiChatService.java` | Gemini API 呼叫與錯誤處理 |
-| `GeminiConfig.java` | `src/main/java/my/cicd/micicd/config/GeminiConfig.java` | Gemini Client Bean |
-| `GlobalExceptionHandler.java` | `src/main/java/my/cicd/micicd/exception/GlobalExceptionHandler.java` | 統一錯誤回應 |
-| `ApiException.java` | `src/main/java/my/cicd/micicd/exception/ApiException.java` | 業務例外 |
-| `AiChatRequest.java` | `src/main/java/my/cicd/micicd/dto/AiChatRequest.java` | 請求 DTO（class + getter/setter） |
-| `AiChatResponse.java` | `src/main/java/my/cicd/micicd/dto/AiChatResponse.java` | 回應 DTO（record） |
-| `ApiResponse.java` | `src/main/java/my/cicd/micicd/dto/ApiResponse.java` | 通用成功回應包裝（record） |
-| `ApiErrorResponse.java` | `src/main/java/my/cicd/micicd/dto/ApiErrorResponse.java` | 錯誤回應包裝（record） |
+| `AiController.java` | `src/main/java/my/cicd/micicd/controller/AiController.java` | POST /api/v1/ai/chat 與 POST /api/v1/ai/adducer 端點 |
+| `AiControllerTest.java` | `src/test/java/my/cicd/micicd/controller/AiControllerTest.java` | adducer 端點測試（需新增） |
+| `GeminiChatService.java` | `src/main/java/my/cicd/micicd/service/GeminiChatService.java` | Gemini API 呼叫與錯誤處理（無需修改） |
+| `GeminiConfig.java` | `src/main/java/my/cicd/micicd/config/GeminiConfig.java` | Gemini Client Bean（無需修改） |
+| `GlobalExceptionHandler.java` | `src/main/java/my/cicd/micicd/exception/GlobalExceptionHandler.java` | 統一錯誤回應（無需修改） |
+| `ApiException.java` | `src/main/java/my/cicd/micicd/exception/ApiException.java` | 業務例外（無需修改） |
+| `AiChatRequest.java` | `src/main/java/my/cicd/micicd/dto/AiChatRequest.java` | 請求 DTO（無需修改） |
+| `AiChatResponse.java` | `src/main/java/my/cicd/micicd/dto/AiChatResponse.java` | 回應 DTO（無需修改） |
+| `ApiResponse.java` | `src/main/java/my/cicd/micicd/dto/ApiResponse.java` | 通用成功回應包裝（無需修改） |
+| `ApiErrorResponse.java` | `src/main/java/my/cicd/micicd/dto/ApiErrorResponse.java` | 錯誤回應包裝（無需修改） |
 
 ## 驗收條件對應
 
 | 驗收條件 | 實作位置 | 狀態 |
 |----------|----------|------|
-| 正常流程能順利完成且回傳預期狀態碼 | `AiController.chat()` → `ApiResponse.success()` → HTTP 200 | ✅ |
-| 輸入異常資料時顯示清楚的錯誤提示 | `GlobalExceptionHandler.handleValidation()` → `ApiErrorResponse` → HTTP 400 | ✅ |
-| `System.out.println` 已從 AiController 移除 | `AiController.java`（待移除） | ⬜ |
+| 正常流程能順利完成且回傳預期狀態碼（chat） | `AiController.chat()` → `ApiResponse.success()` → HTTP 200 | ✅ |
+| 正常流程能順利完成且回傳預期狀態碼（adducer） | `AiController.adducer()` → `ApiResponse.success()` → HTTP 200 | ⬜ |
+| 輸入異常資料時顯示清楚的錯誤提示（chat） | `GlobalExceptionHandler.handleValidation()` → `ApiErrorResponse` → HTTP 400 | ✅ |
+| 輸入異常資料時顯示清楚的錯誤提示（adducer） | 同上，沿用 `GlobalExceptionHandler`，不需額外實作 | ⬜ |
 
 ## 注意事項
 
-- `System.out.println("789")` 為待移除的除錯輸出（需求標題：「移除 system.out.println」）。移除後若需保留可觀察性，建議改用 SLF4J（`GeminiChatService` 已示範正確用法），但 SLF4J 改寫不在本需求範圍內。
+- `System.out.println("789")` 已從 `AiController.java` 移除（前一迭代完成），目前程式碼以建構子注入為唯一副作用。
 - 專案包含 MyBatis 與 SQL Server 依賴，但目前 `src/main` 無 mapper 或 model 實作；相關設定（`mybatis.*`、`spring.datasource.*`）已存在於 `application.yaml`，啟動時若無資料庫連線則可能出現 datasource 初始化警告。
 - 任何欲合併至主線的 PR 必須在 `md/specs/` 下提供對應的 `.spec.md` 檔案，否則 `spec-check` job 會阻擋合併。
