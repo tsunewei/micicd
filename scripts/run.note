@@ -1,0 +1,6 @@
+chmod +x /Users/tsunewei/Documents/workspace-spring/micicd/scripts/watch-kiro-spec.sh
+bash -n /Users/tsunewei/Documents/workspace-spring/micicd/scripts/watch-kiro-spec.sh
+/Users/tsunewei/Documents/workspace-spring/micicd/scripts/watch-kiro-spec.sh --restart
+sleep 2
+pgrep -fl "watch-kiro-spec\.sh --daemon"
+tail -n 5 /tmp/kiro-spec-watch.log

@@ -22,8 +22,12 @@ public class AiController {
 
     @PostMapping("/chat")
     public ApiResponse<AiChatResponse> chat(@Valid @RequestBody AiChatRequest request) {
+        return ApiResponse.success("生成成功", geminiChatService.generateReply(request.getPrompt()));
+    }
 
-    	System.out.println("123");
-    	return ApiResponse.success("生成成功", geminiChatService.generateReply(request.getPrompt()));
+    @PostMapping("/adducer")
+    public ApiResponse<AiChatResponse> adducer(@Valid @RequestBody AiChatRequest request) {
+        String enrichedPrompt = "請提供支持以下主張的論據：" + request.getPrompt();
+        return ApiResponse.success("論據生成成功", geminiChatService.generateReply(enrichedPrompt));
     }
 }
